@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
+import NotificationBell from './NotificationBell';
 
 export default function Header() {
     const { user, logout } = useAuth();
@@ -19,6 +20,7 @@ export default function Header() {
                         <>
                             <Link className="btn btn-primary" to="/ads/new">+ Подать объявление</Link>
                             <Link className="btn" to="/my">Мои объявления</Link>
+                            <NotificationBell />
                             <Link className="btn" to="/profile">{user.displayName}</Link>
                             <button className="btn" onClick={handleLogout}>Выйти</button>
                         </>
