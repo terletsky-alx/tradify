@@ -29,6 +29,21 @@ spring:
       max-file-size: 5MB
       max-request-size: 50MB
 
+  #Kafka
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        # если Kafka недоступна, не держать HTTP-запрос дольше пары секунд
+        max.block.ms: 2000
+    consumer:
+      group-id: tradify-notifications
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
 
 server:
   error:
@@ -38,6 +53,8 @@ server:
 
 app:
   upload-dir: uploads
+  kafka:
+    ad-events-topic: ad-events
 
 
   data:
