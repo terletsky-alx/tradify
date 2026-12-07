@@ -1,21 +1,35 @@
 package by.tradify;
 
+import by.tradify.dto.response.CityDto;
+import by.tradify.repository.CityRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.interceptor.SimpleKey;
+import org.springframework.data.domain.Sort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Duration;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.LIST;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -35,14 +49,46 @@ class TradifyIntegrationTest {
     @ServiceConnection
     static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.1.1");
 
+    @Container
+    @ServiceConnection(name = "redis")
+    static GenericContainer<?> redis = new GenericContainer<>("redis:7.4.2-alpine").withExposedPorts(6379);
+
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    CacheManager cacheManager;
+
+    @MockitoSpyBean
+    CityRepository cityRepository;
 
     @Test
     void dictionariesAreLoadedByFlyway() throws Exception {
         mockMvc.perform(get("/api/cities"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].name").exists());
+    }
+
+    @Test
+    void cities_areCachedInRedis_andRepositoryIsCalledOnce() throws Exception {
+        Cache cities = cacheManager.getCache("cities");
+        assertThat(cities).isNotNull();
+        cities.clear();
+        clearInvocations(cityRepository);
+
+        mockMvc.perform(get("/api/cities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").exists());
+        mockMvc.perform(get("/api/cities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").exists());
+
+        verify(cityRepository, times(1)).findAll(any(Sort.class));
+        Cache.ValueWrapper cached = cities.get(SimpleKey.EMPTY);
+        assertThat(cached).isNotNull();
+        assertThat(cached.get()).asInstanceOf(LIST)
+                .isNotEmpty()
+                .first().isInstanceOf(CityDto.class);
     }
 
     @Test
