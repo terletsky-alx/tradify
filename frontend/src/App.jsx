@@ -6,6 +6,7 @@ import AdPage from './pages/AdPage';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import MyAdsPage from './pages/MyAdsPage';
+import NotificationsPage from './pages/NotificationsPage';
 import ProfilePage from './pages/ProfilePage';
 import RegisterPage from './pages/RegisterPage';
 import UserPage from './pages/UserPage';
@@ -33,6 +34,7 @@ export default function App() {
                 <Route path="/ads/:id/edit" element={<RequireAuth><AdFormPage /></RequireAuth>} />
                 <Route path="/users/:id" element={<UserPage />} />
                 <Route path="/my" element={<RequireAuth><MyAdsPage /></RequireAuth>} />
+                <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
                 <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
                 <Route path="*" element={<NotFound />} />
             </Routes>

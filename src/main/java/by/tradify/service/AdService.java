@@ -5,6 +5,8 @@ import by.tradify.dto.request.AdSearchFilter;
 import by.tradify.dto.request.AdStatusRequest;
 import by.tradify.dto.response.*;
 import by.tradify.entity.*;
+import by.tradify.event.AdEvent;
+import by.tradify.event.AdEventType;
 import by.tradify.repository.AdImageRepository;
 import by.tradify.repository.AdRepository;
 import by.tradify.repository.CategoryRepository;
@@ -12,6 +14,7 @@ import by.tradify.repository.CityRepository;
 import by.tradify.repository.UserRepository;
 import by.tradify.spec.AdSpecifications;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -30,6 +33,7 @@ import java.util.Set;
 public class AdService {
 
     private static final int MAX_IMAGES = 10;
+    private static final int VIEWS_MILESTONE_STEP = 10;
     private static final Set<String> SORTABLE_FIELDS = Set.of("createdAt", "price");
 
     private final AdRepository adRepository;
@@ -38,6 +42,7 @@ public class AdService {
     private final CityRepository cityRepository;
     private final CategoryRepository categoryRepository;
     private final StorageService storageService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public AdResponse create(AdRequest request, String username) {
@@ -47,7 +52,9 @@ public class AdService {
         ad.setSeller(seller);
         applyRequest(ad, request);
 
-        return toResponse(adRepository.save(ad));
+        Ad saved = adRepository.save(ad);
+        publish(AdEventType.AD_CREATED, saved, null);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -56,7 +63,11 @@ public class AdService {
         if (ad.getStatus() == AdStatus.ARCHIVED) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ad not found");
         }
-        ad.setViewsCount(ad.getViewsCount() + 1);
+        int views = ad.getViewsCount() + 1;
+        ad.setViewsCount(views);
+        if (views % VIEWS_MILESTONE_STEP == 0) {
+            publish(AdEventType.AD_VIEWS_MILESTONE, ad, views);
+        }
         return toResponse(ad);
     }
 
@@ -104,7 +115,11 @@ public class AdService {
     public AdResponse updateStatus(Long id, AdStatusRequest request, String username) {
         Ad ad = findAdWithDetails(id);
         checkOwner(ad, username);
+        AdStatus previous = ad.getStatus();
         ad.setStatus(request.status());
+        if (request.status() == AdStatus.SOLD && previous != AdStatus.SOLD) {
+            publish(AdEventType.AD_SOLD, ad, null);
+        }
         return toResponse(ad);
     }
 
@@ -171,6 +186,11 @@ public class AdService {
     }
 
     // helpers
+
+    /** Публикует Spring-событие; в Kafka оно уйдёт только после коммита (см. AdEventProducer). */
+    private void publish(AdEventType type, Ad ad, Integer views) {
+        eventPublisher.publishEvent(AdEvent.of(type, ad.getId(), ad.getSeller().getId(), ad.getTitle(), views));
+    }
 
     private void applyRequest(Ad ad, AdRequest request) {
         City city = cityRepository.findById(request.cityId())

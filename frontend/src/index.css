@@ -368,6 +368,49 @@ div.card { opacity: .55; }
 .tabs .btn.active { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .avatar-row { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
 
+/* ---------- notifications ---------- */
+.bell { position: relative; padding: 10px 12px; font-size: 16px; line-height: 1; }
+.bell-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  border: 2px solid var(--bg);
+}
+.notification-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.notification-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.notification-item:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.notification-item:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.notification-item.unread { color: var(--text); background: var(--primary-soft); border-color: rgba(52, 211, 153, .35); }
+.notification-item.unread .notification-message { font-weight: 600; }
+.notification-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+.notification-item.unread .notification-dot { background: var(--primary); }
+.notification-message { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notification-date { flex: none; font-size: 13px; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
   .ad-layout { grid-template-columns: 1fr; }
@@ -376,6 +419,8 @@ div.card { opacity: .55; }
   .header-inner { height: auto; padding: 12px 0; flex-direction: column; align-items: flex-start; }
   .form-grid { grid-template-columns: 1fr; }
   .search-bar { flex-direction: column; }
+  .notification-item { flex-wrap: wrap; }
+  .notification-date { width: 100%; padding-left: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
