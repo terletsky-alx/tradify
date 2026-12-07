@@ -44,6 +44,22 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
+  #Redis
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # если Redis недоступен, быстро падаем в CacheErrorHandler и идём в базу
+      timeout: 1s
+      connect-timeout: 1s
+
+  #Cache
+  cache:
+    type: redis
+    redis:
+      time-to-live: 1h
+      key-prefix: "tradify:"
+
 
 server:
   error:
