@@ -15,7 +15,7 @@ function NotFound() {
     return (
         <main className="container">
             <div className="empty">
-                Страница не найдена. <Link to="/" style={{ color: 'var(--primary)' }}>На главную</Link>
+                Страница не найдена. <Link to="/" style={{ textDecoration: 'underline' }}>На главную</Link>
             </div>
         </main>
     );
