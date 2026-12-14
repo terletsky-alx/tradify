@@ -1,0 +1,11 @@
+.git
+.idea
+*.iml
+target
+uploads
+frontend
+docs
+scripts
+HELP.md
+README.md
+DEPLOY.md
