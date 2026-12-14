@@ -1,8 +1,51 @@
 # Tradify
 
-Сервис объявлений в духе Kufar: можно выложить вещь на продажу с фотками, найти что-то по городу и цене, посмотреть профиль продавца. Делал как учебный проект по Spring Boot, но старался, чтобы всё работало как в нормальном сервисе, а не «лишь бы сдать».
+Сервис объявлений в духе Kufar. Можно выложить вещь на продажу с фотками, найти что-то по городу и цене, посмотреть профиль продавца и получить уведомление, когда твоё объявление опубликовали или оно набрало просмотры.
+
+Делал как учебный проект по Spring Boot, но старался, чтобы всё работало как в нормальном сервисе, а не «лишь бы сдать».
 
 ![Главная](docs/screenshots/01-home.png)
+
+**Стек:** Java 17 · Spring Boot 4.1 · PostgreSQL 17 · Flyway · Kafka · Redis · React 19 · Vite · Docker
+
+---
+
+## Быстрый старт
+
+Нужен только Docker:
+
+```bash
+docker compose --profile app up -d --build
+```
+
+Через пару минут сайт откроется на **http://localhost:3000**, Swagger на http://localhost:8080/swagger-ui.html.
+Подробно про контейнеры, переменные окружения и типичные ошибки: [DEPLOY.md](DEPLOY.md).
+
+<details>
+<summary>Запуск для разработки (без сборки образов)</summary>
+
+Нужны Docker, JDK 17+ и Node.js.
+
+```bash
+# 1. PostgreSQL, Kafka и Redis
+docker compose up -d
+
+# 2. бэкенд (порт 8080)
+./mvnw spring-boot:run
+
+# 3. фронтенд (порт 5173), в отдельном терминале
+cd frontend
+npm install
+npm run dev
+```
+
+Дальше открыть http://localhost:5173.
+
+> Если при старте ругается `role "tradify" does not exist`, значит порт 5432 занял локальный PostgreSQL (у меня был из Homebrew): `brew services stop postgresql@18`.
+
+</details>
+
+---
 
 ## Что умеет
 
@@ -14,22 +57,15 @@
 - «Мои объявления»: редактирование, отметка «продано», удаление;
 - уведомления продавцу: объявление опубликовано, продано, набрало очередные 10 просмотров.
 
-## Скриншоты
+## Как выглядит
+
+Интерфейс специально сделал минималистичным: светлый фон, один шрифт (Inter), тонкие линии вместо рамок и теней, чёрные кнопки и один зелёный акцент (точка в логотипе и непрочитанные уведомления). UI-библиотеки не брал, всё на своём CSS.
 
 **Поиск с фильтрами.** Фильтры пишутся в адресную строку, так что ссылку с поиском можно скинуть кому-то, и обновление страницы ничего не сбрасывает.
 
 ![Поиск](docs/screenshots/02-search.png)
 
-**Регистрация и вход**
-
-![Регистрация](docs/screenshots/03-register.png)
-![Вход](docs/screenshots/04-login.png)
-
-**Подача объявления.** Первое фото становится обложкой.
-
-![Новое объявление](docs/screenshots/05-new-ad.png)
-
-**Страница объявления.** Кнопки редактирования видит только автор.
+**Страница объявления.** Галерея, характеристики, счётчик просмотров. Кнопки редактирования видит только автор.
 
 ![Объявление](docs/screenshots/06-ad-page.png)
 
@@ -37,28 +73,40 @@
 
 ![Продавец](docs/screenshots/07-seller.png)
 
-**Мои объявления**
+**Подача объявления.** Первое фото становится обложкой, проверка и на клиенте, и на сервере.
+
+![Новое объявление](docs/screenshots/05-new-ad.png)
+
+**Мои объявления.** Вкладки по статусу: активные, проданные, удалённые.
 
 ![Мои объявления](docs/screenshots/08-my-ads.png)
-![Проданные](docs/screenshots/09-my-ads-sold.png)
 
-**Редактирование профиля**
-
-![Профиль](docs/screenshots/10-profile.png)
-
-**Уведомления**
+**Уведомления.** Приходят через Kafka, счётчик на колокольчике обновляется сам.
 
 ![Уведомления](docs/screenshots/11-notifications.png)
 
-## Стек
+<details>
+<summary>Ещё скриншоты: вход, регистрация, профиль</summary>
 
-**Бэкенд:** Java 17, Spring Boot 4.1 (Web MVC, Data JPA, Security, Validation), Hibernate, PostgreSQL 17, Flyway, Apache Kafka, Redis, springdoc-openapi (Swagger), Lombok.
+![Вход](docs/screenshots/04-login.png)
+![Регистрация](docs/screenshots/03-register.png)
+![Профиль](docs/screenshots/10-profile.png)
 
-**Фронтенд:** React 19, React Router, Vite. UI-библиотеки не брал, вёрстка и тёмная тема на своём CSS.
+</details>
 
-**Инфраструктура и тесты:** Docker Compose, JUnit, Mockito, MockMvc, Testcontainers.
+---
 
 ## Как устроено
+
+```mermaid
+flowchart LR
+    B[Браузер] --> F[React SPA<br/>nginx :3000]
+    F -- /api --> C[Spring Boot :8080]
+    C --> DB[(PostgreSQL)]
+    C --> R[(Redis)]
+    C -- ad-events --> K[[Kafka]]
+    K --> C
+```
 
 Бэкенд обычный слоёный: контроллер → сервис → репозиторий → база. Наружу отдаю только DTO, сущности не светятся (хотя бы потому, что в `User` лежит хеш пароля).
 
@@ -96,30 +144,13 @@ flowchart LR
 
 **База.** Схема описана миграциями Flyway (`V1`–`V7`), Hibernate стоит в режиме `validate` и сам ничего не меняет. Удаление объявлений мягкое: статус `ARCHIVED`, из базы ничего не стирается.
 
-## Запуск
-
-Нужны Docker, JDK 17+ и Node.js.
-
-```bash
-# 1. PostgreSQL, Kafka и Redis
-docker compose up -d
-
-# 2. бэкенд (порт 8080)
-./mvnw spring-boot:run
-
-# 3. фронтенд (порт 5173), в отдельном терминале
-cd frontend
-npm install
-npm run dev
-```
-
-Дальше открыть http://localhost:5173.
+**Docker.** У бэкенда и фронта свои многоэтапные Dockerfile: сначала сборка (Maven / Node), потом в образ кладётся только результат (JRE + jar, nginx + статика). Nginx раздаёт фронт и проксирует `/api` на бэкенд, поэтому браузер ходит на один адрес и с CORS возиться не надо. У Kafka два листенера: `localhost:9092` для запуска из IDEA и `kafka:29092` для контейнеров.
 
 ![docker ps](docs/screenshots/15-docker-ps.png)
 
-Документация API: http://localhost:8080/swagger-ui.html. Там же можно сразу дёргать запросы.
+---
 
-> Если при старте ругается `role "tradify" does not exist`, значит порт 5432 занял локальный PostgreSQL (у меня был из Homebrew): `brew services stop postgresql@18`.
+## Полезные команды
 
 Посмотреть события Kafka вживую:
 
@@ -132,6 +163,12 @@ docker exec -it tradify-kafka /opt/kafka/bin/kafka-console-consumer.sh \
 
 ```bash
 docker exec -it tradify-redis redis-cli KEYS '*'
+```
+
+Зайти в базу:
+
+```bash
+docker exec -it tradify-db psql -U tradify -d tradify
 ```
 
 ## API (основное)
@@ -147,7 +184,7 @@ docker exec -it tradify-redis redis-cli KEYS '*'
 | GET | `/api/users/{id}`, `/api/users/{id}/ads` | профиль продавца |
 | GET | `/api/notifications`, `/api/notifications/unread-count` | уведомления |
 
-Полный список в Swagger.
+Полный список и возможность сразу дёрнуть запрос: http://localhost:8080/swagger-ui.html.
 
 ## Тесты
 
@@ -180,6 +217,7 @@ frontend/src/
 ├── components/   шапка, карточка, пагинация, колокольчик
 ├── api/          запросы к серверу
 └── context/      текущий пользователь
+Dockerfile, frontend/Dockerfile, frontend/nginx.conf, docker-compose.yml
 ```
 
 ## Что можно улучшить
@@ -193,4 +231,4 @@ frontend/src/
 
 ## Как вёл разработку
 
-Ветки `main` / `dev`, на каждую фичу отдельная ветка и pull request в `dev`, коммиты в формате Conventional Commits (`feat:`, `fix:`, `test:`, `build:`).
+Ветки `main` / `dev`, на каждую фичу отдельная ветка и pull request в `dev`, коммиты в формате Conventional Commits (`feat:`, `fix:`, `test:`, `build:`, `style:`, `docs:`).
