@@ -51,7 +51,7 @@ export default function MyAdsPage() {
                         {tab === 'ACTIVE' ? (
                             <>
                                 У вас пока нет активных объявлений.{' '}
-                                <Link to="/ads/new" style={{ color: 'var(--primary)' }}>Подать первое</Link>
+                                <Link to="/ads/new" style={{ textDecoration: 'underline' }}>Подать первое</Link>
                             </>
                         ) : (
                             'Здесь пока пусто'
